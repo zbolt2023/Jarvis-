@@ -1,1 +1,77 @@
-https://claude.ai/artifact/GgoVDMeLXCAmFuLtNvDens#b8f3ac90-8820.m44snd3ctqe.573~m44snd3ctqe.574-m44snd3ctqe.3645
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;background:#04090f;color:#bfefff;font-family:system-ui,sans-serif;display:grid;grid-template-columns:200px 1fr;grid-template-rows:1fr auto;overflow:hidden}
+#chat{grid-row:1/3;border-right:1px solid #0d3a4a;padding:8px;overflow-y:auto;font-size:13px}
+.m{margin:4px 0;padding:6px 8px;border-radius:8px;background:#0a1d28}
+.m.u{background:#0d3a4a}
+#main{position:relative;display:flex;align-items:center;justify-content:center}
+#diamond{width:150px;height:150px;transform:rotate(45deg);border:3px solid #00e5ff;box-shadow:0 0 30px #00e5ff,inset 0 0 30px #00e5ff55;animation:p 3s infinite}
+#diamond.listen{animation-duration:.8s;border-color:#7dffb0;box-shadow:0 0 40px #7dffb0,inset 0 0 40px #7dffb055}
+#diamond.speak{animation-duration:.5s;border-color:#ffd54f;box-shadow:0 0 40px #ffd54f,inset 0 0 40px #ffd54f55}
+@keyframes p{50%{opacity:.6}}
+#status{position:absolute;top:58%;text-align:center;width:100%;font-size:14px;color:#6cc}
+.w{position:absolute;padding:10px 14px;border:1px solid #0d5a70;border-radius:10px;background:#071a24cc;font-size:14px;min-width:120px}
+.w b{display:block;color:#00e5ff;font-size:11px;letter-spacing:1px}
+#w1{top:8%;left:12%}#w2{top:8%;right:12%}#w3{bottom:12%;left:12%}#w4{bottom:12%;right:12%}
+#bar{display:flex;gap:8px;padding:8px}
+#bar input{flex:1;background:#071a24;border:1px solid #0d5a70;color:#bfefff;border-radius:20px;padding:10px 14px;font-size:16px}
+#bar button{background:#00e5ff;border:0;border-radius:50%;width:44px;height:44px;font-size:20px}
+</style>
+</head>
+<body>
+<div id="chat"></div>
+<div id="main">
+<div class="w" id="w1"><b>WEATHER</b><span id="wx">...</span></div>
+<div class="w" id="w2"><b>TIME</b><span id="clk"></span></div>
+<div class="w" id="w3"><b>BATTERY</b><span id="bat">n/a</span></div>
+<div class="w" id="w4"><b>STATUS</b><span id="net"></span></div>
+<div id="diamond"></div>
+<div id="status">Tap the mic and talk</div>
+</div>
+<div id="bar">
+<input id="txt" placeholder="Type to Jarvis...">
+<button id="mic">&#127908;</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let key=localStorage.getItem('gk')||prompt('Paste your Gemini API key:');
+if(key)localStorage.setItem('gk',key);
+const history=[];
+function add(t,u){const d=document.createElement('div');d.className='m'+(u?' u':'');d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=1e9;}
+function state(s,t){$('diamond').className=s;$('status').textContent=t;}
+function speak(t){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.onstart=()=>state('speak','Speaking...');u.onend=()=>state('','Ready');speechSynthesis.speak(u);}
+async function ask(q){
+ add(q,true);history.push({role:'user',parts:[{text:q}]});state('','Thinking...');
+ try{
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:'You are Jarvis, a witty, helpful voice assistant. Reply in short spoken sentences with no markdown. Use US units.'}]},contents:history,tools:[{google_search:{}}]})});
+ const j=await r.json();
+ const a=j.candidates[0].content.parts.map(p=>p.text||'').join('');
+ history.push({role:'model',parts:[{text:a}]});add(a);speak(a);
+ }catch(e){add('Error: '+e.message);state('','Error');}
+}
+$('txt').onkeydown=e=>{if(e.key==='Enter'&&e.target.value){ask(e.target.value);e.target.value='';}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('mic').onclick=()=>{
+ if(!SR){alert('Speech recognition needs Chrome');return;}
+ speechSynthesis.cancel();
+ const r=new SR();r.lang='en-US';
+ r.onstart=()=>state('listen','Listening...');
+ r.onresult=e=>ask(e.results[0][0].transcript);
+ r.onerror=()=>state('','Did not catch that');
+ r.start();
+};
+setInterval(()=>$('clk').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),1000);
+$('net').textContent=navigator.onLine?'Online':'Offline';
+if(navigator.getBattery)navigator.getBattery().then(b=>$('bat').textContent=Math.round(b.level*100)+'%');
+navigator.geolocation.getCurrentPosition(p=>{
+ fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+'&longitude='+p.coords.longitude+'&current=temperature_2m&temperature_unit=fahrenheit').then(r=>r.json()).then(j=>$('wx').textContent=Math.round(j.current.temperature_2m)+'\u00b0F');
+},()=>$('wx').textContent='Location off');
+</script>
+</body>
+</html>
